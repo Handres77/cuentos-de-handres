@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 60" fill="none">
+  <path d="M40 30C40 46.5685 26.5685 60 10 60C5.53982 60 1.29416 58.9056 -2.48625 56.9388" stroke="#0F766E" stroke-width="4"/>
+  <circle cx="30" cy="30" r="20" stroke="#0F766E" stroke-width="3" fill="none"/>
+  <path d="M30 15L34 26L45 30L34 34L30 45L26 34L15 30L26 26L30 15Z" fill="#F97316"/>
+  <text x="60" y="38" font-family="sans-serif" font-weight="bold" font-size="24" fill="#1E293B">Inmigrar Consciente</text>
+</svg>
