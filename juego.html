@@ -172,7 +172,7 @@ let mt;const say=(b,t='',ms=3200)=>{const m=$('#msg');m.innerHTML=`<b>${b}</b>${
 $('#fl').innerHTML=NEED.map(n=>`<div><i style="background:${n[1]}"></i><span>${n[0]}</span></div>`).join('');
 function hud(){[...$('#fl').children].forEach((d,k)=>{d.firstChild.style.width=cnt(k)/tot[k]*100+'%';d.className=has(k)?'ok':'';d.style.color=k===4&&cnt(4)>tot[4]*.7?'#2a1a2c':''});
  $('#hp').innerHTML=Array.from({length:maxHp()},(_,i)=>`<i class="${i<p.hp?'on':''}"></i>`).join('');NEED.forEach((n,k)=>floors[k].color.set(has(k)?n[1]:'#9a90a6'))}
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(state()))}catch{}},state=()=>({who,cp:p.cp,got:items.filter(i=>i.got).map(i=>i.id),time:Math.round(time),falls,won:p.won});
+let safe=null,sv1=0;const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(state()))}catch{}},state=()=>({who,cp:p.cp,at:safe,got:items.filter(i=>i.got).map(i=>i.id),time:Math.round(time),falls,won:p.won});
 function put(c){const k=cps[c];Object.assign(p,{x:k.x,y:k.y+.1,z:k.z,vx:0,vy:0,vz:0,on:null,cp:c,inv:1.5,face:0})}
 function hurt(fall){if(!fall){if(p.inv>0)return;if(has(1)&&p.sh<=0){p.sh=9;p.inv=1.2;p.vz=5;p.vy=5;beep(300,.2,'triangle',600);say('Escudo','La seguridad aguantó el golpe.',1500);return}}
  p.hp--;p.inv=1.4;beep(220,.25,'sawtooth',70);if(fall)falls++;
@@ -191,6 +191,7 @@ function step(dt){T+=dt;time+=dt;const near=solids.filter(o=>Math.abs(o.bz-p.z)<
  step1('x',p.vx,'w');step1('z',p.vz,'d');
  const py=p.y;p.y+=p.vy*dt;p.on=null;for(const o of near)if(hit(o)){if(p.vy<=0&&py>=o.top-.5){p.y=o.top;if(o.pad){p.vy=o.pad;beep(260,.3,'square',900)}else{p.vy=0;p.on=o}}else if(p.vy>0&&py+1.75<=o.top-o.h+.3){p.y=o.top-o.h-1.75;p.vy=0}}
  if(mode!=='run'){lifeStep(dt);return}
+ {const o=p.on;if(o&&!o.mv&&!o.belt&&!o.pad&&o.blink===undefined){safe=[+p.x.toFixed(2),+p.y.toFixed(2),+p.z.toFixed(2)];if(T-sv1>1||T<sv1){sv1=T;save()}}}
  for(const h of haz){const[x,y,z]=h.pos(T);if(Math.abs(z-p.z)>12)continue;const dx=p.x-x,dz=p.z-z,dy=p.y-y;let k=false;
   if(h.t==='box'||h.t==='post')k=Math.abs(dx)<h.w/2+.26&&Math.abs(dz)<h.d/2+.26&&dy<h.h-.08&&dy>-1.7;
   else if(h.t==='ball')k=Math.hypot(dx,dz,Math.max(0,Math.abs(dy+.85)-.7))<h.r+.08;
@@ -200,7 +201,7 @@ function step(dt){T+=dt;time+=dt;const near=solids.filter(o=>Math.abs(o.bz-p.z)<
  for(let c=p.cp+1;c<cps.length;c++)if(p.z<cps[c].z+1&&p.on&&p.y>cps[c].y-1){p.cp=c;p.hp=maxHp();hud();save();beep(500,.2,'triangle',750);if(cps[c].isStage)say(STG[cps[c].st].n,STG[cps[c].st].t,4200);else say('Descanso','Energía completa.',1300)}
  if(p.y<Math.min(cps[p.cp].y,cps[Math.min(p.cp+1,cps.length-1)].y)-9)hurt(true);
  if(!p.won&&p.y>goal.y-.2&&Math.abs(p.z-goal.z)<3&&p.on)win()}
-function win(){p.won=true;run=false;const k=NEED.filter((_,i)=>has(i)).length,n=items.filter(i=>i.got).length;L.money+=n*4;saveL();ui();[523,659,784,1046].forEach((f,i)=>setTimeout(()=>beep(f,.3,'triangle'),i*140));
+function win(){p.won=true;run=false;L.city=true;L.who=who;old=null;$('#cont').hidden=true;const k=NEED.filter((_,i)=>has(i)).length,n=items.filter(i=>i.got).length;L.money+=n*4;saveL();ui();[523,659,784,1046].forEach((f,i)=>setTimeout(()=>beep(f,.3,'triangle'),i*140));
  $('#ft').textContent=k===5?con(nom+' construyó su edificio completo','Construyó su edificio completo'):con(nom+' llegó a la cima','Llegó a la cima');const mm=Math.floor(time/60),ss=String(Math.floor(time%60)).padStart(2,'0');
  $('#fp').textContent=`${k} de 5 pisos firmes, ${n} de ${items.length} necesidades recogidas. Se cayó ${falls} ${falls===1?'vez':'veces'} y tardó ${mm}:${ss}.`+` Llega a la ciudad con $${n*4} más. Ahora toca trabajar, aprender y construir.`;$('#fin').hidden=false;try{localStorage.removeItem(KEY)}catch{}}
 
@@ -238,17 +239,17 @@ $('#snd').onclick=e=>{sound=!sound;e.target.textContent='Sonido: '+(sound?'sí':
 
 /* inicio */
 function dress(w){who=w;sc.remove(me);me=person(WHO[w][1],WHO[w][2]);helm=new THREE.Group();box(.54,.2,.54,'#ffd23f',0,1.74,0,helm);box(.56,.06,.72,'#ffd23f',0,1.65,-.06,helm);me.add(helm,tag);sc.add(me)}
-function start(w,s){mode='run';clearJob();panel('');dress(w);calm();items.forEach(i=>i.got=!!s&&s.got.includes(i.id));pw=NEED.map((_,k)=>has(k)?1:0);time=s?.time||0;falls=s?.falls||0;p.won=false;p.sh=0;put(Math.min(s?.cp||0,cps.length-1));p.hp=maxHp();hud();
+function start(w,s){mode='run';clearJob();panel('');dress(w);calm();items.forEach(i=>i.got=!!s&&s.got.includes(i.id));pw=NEED.map((_,k)=>has(k)?1:0);time=s?.time||0;falls=s?.falls||0;p.won=false;p.sh=0;put(Math.min(s?.cp||0,cps.length-1));safe=null;{const a=s?.at;if(Array.isArray(a)&&a.length===3&&a.every(Number.isFinite)&&a[2]<=p.z+3&&p.z-a[2]<150){Object.assign(p,{x:a[0],y:a[1]+.1,z:a[2],inv:2.5});safe=a}}p.hp=maxHp();hud();
  try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume()}catch{}
  $('#menu').hidden=$('#fin').hidden=true;$('#hud').hidden=false;run=true;ui();const c=STG[cps[p.cp].st];say(c.n,con(nom+', ','')+(nom?c.t[0].toLowerCase()+c.t.slice(1):c.t),4200);document.activeElement?.blur()}
 $('#who').innerHTML=WHO.map((w,i)=>`<button data-w="${i}" style="background:${w[1]}">${w[0]}</button>`).join('');
 $('#who').onclick=e=>{const b=e.target.closest('button');if(b)start(+b.dataset.w)};
 $('#nm').value=nom;$('#nm').oninput=e=>{nom=clean(e.target.value);nameTag();try{localStorage.setItem(NK,nom)}catch{}};$('#nm').onchange=e=>{e.target.value=nom};$('#nm').onkeydown=e=>{if(e.key==='Enter')e.target.blur()};nameTag();document.fonts?.ready.then(nameTag);
 $('#again').onclick=()=>start(who);
-function saves(){const c=!$('#cont').hidden,v=L.day>1||L.cells.length||L.ph!=='dia'||L.last,sv=$('#sv');if(c)sv.append($('#cont'));if(v){$('#city').textContent='Volver a la ciudad, día '+L.day;sv.append($('#city'))}sv.hidden=!c&&!v;$('#wipe').hidden=!c&&!v;$('#wq').textContent=c||v?'O corra otra vez. ¿Cómo empieza su historia?':'¿Cómo empieza su historia? Toque una.'}
+function saves(){const c=!$('#cont').hidden,v=L.day>1||L.cells.length||L.ph!=='dia'||L.last||L.city||L.money!==60,sv=$('#sv');if(c)sv.append($('#cont'));if(v){$('#city').textContent='Volver a la ciudad, día '+L.day;sv.append($('#city'))}sv.hidden=!c&&!v;$('#wipe').hidden=!c&&!v;$('#wq').textContent=c||v?'O corra otra vez. ¿Cómo empieza su historia?':'¿Cómo empieza su historia? Toque una.'}
 let wp=0;$('#wipe').onclick=e=>{if(!wp){wp=1;e.target.textContent='¿Seguro? Se borran su casa y su dinero. Toque otra vez para borrar';setTimeout(()=>{wp=0;$('#wipe').textContent='Borrar todo y empezar de cero'},6000);return}try{localStorage.removeItem(KEY);localStorage.removeItem(LK)}catch{}location.reload()};
 let old=null;function boot(d){try{const l=d?.life||JSON.parse(localStorage.getItem(LK));if(l&&Array.isArray(l.cells)){Object.assign(L,l);L.cells=l.cells.filter(c=>KIND[c[3]]);}}catch{}let s=d?.got?d:null;if(!s)try{s=JSON.parse(localStorage.getItem(KEY))}catch{}
- if(s&&Array.isArray(s.got)&&!s.won&&(s.cp||s.got.length)&&WHO[s.who]){old=s;$('#cont').hidden=false;$('#cont').onclick=()=>start(s.who,s)}saves()}
+ if(s&&Array.isArray(s.got)&&!s.won&&(s.cp||s.got.length||s.at&&s.at[2]<cps[0].z-4)&&WHO[s.who]){old=s;$('#cont').hidden=false;$('#cont').onclick=()=>start(s.who,s)}saves()}
 
 /* ===== segunda parte: trabajo, inglés y casa ===== */
 const LK='empezar-vida-v1',HZ=600,AZ=300;
@@ -414,7 +415,7 @@ function ui(){const life=mode!=='run',H=$('#hud');H.dataset.m=life?(edit?'edit':
 function lifeStep(dt){p.x=Math.max(-12.8,Math.min(12.8,p.x));if(mode==='shift'){p.x=Math.max(-8.1,Math.min(8.1,p.x));p.z=Math.max(AZ-7,Math.min(AZ+7.1,p.z));left-=dt;const ok=job.tick(dt);if(!run||!job)return;const h=job.txt()+` <b>${Math.max(0,Math.ceil(left))} s</b>`;if(h!==goalEl.innerHTML)goalEl.innerHTML=h;if(ok||left<=0)finish()}
  else{p.z=Math.max(HZ-13,Math.min(HZ+13,p.z));const cx=Math.floor(p.x),z=Math.floor(p.z-HZ),y=Math.floor(p.y+.1);let c=99;for(let i=y+2;i<10;i++)if(map.has(key(cx,i,z))){c=i;break}if(c!==cut){cut=c;build()}}
  if(p.y<-8)place(0,11,mode==='shift'?AZ:HZ)}
-function toCity(){L.who=who;$('#menu').hidden=$('#fin').hidden=true;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume()}catch{}p.won=false;$('#hud').hidden=false;cut=99;build();if(L.ph==='tarde'){goHomeView();evening()}else if(L.ph==='casa')home();else day()}
+function toCity(){L.who=who;L.city=true;saveL();$('#menu').hidden=$('#fin').hidden=true;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume()}catch{}p.won=false;$('#hud').hidden=false;cut=99;build();if(L.ph==='tarde'){goHomeView();evening()}else if(L.ph==='casa')home();else day()}
 $('#city').onclick=()=>{dress(L.who??who);toCity()};$('#city2').onclick=()=>{L.who=who;toCity()};$('#bmenu').onclick=()=>{clearJob();edit=false;run=false;mode='run';panel('');put(0);$('#menu').hidden=false;$('#hud').hidden=true;saves()};
 
 dress(0);put(0);p.y=0;p.face=-.3;hud();
